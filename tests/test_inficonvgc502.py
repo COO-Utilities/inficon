@@ -49,5 +49,4 @@ def test_get_pressure_unit_invalid_response(vgc502):
     # ACK followed by a non-integer value
     vgc502._read_reply = MagicMock(side_effect=[b"\x06\r\n", b"X\r\n"])
 
-    with pytest.raises(ValueError):
-        vgc502.get_pressure_unit()
+    assert vgc502.get_pressure_unit() is None

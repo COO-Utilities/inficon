@@ -4,7 +4,7 @@ Inficon VGC502 Controller Interface
 import sys
 import socket
 from errno import EISCONN
-from typing import Union
+from typing import Optional, Union
 
 from hardware_device_base import HardwareSensorBase
 
@@ -179,22 +179,26 @@ class InficonVGC502(HardwareSensorBase):
         """Initialize the controller."""
         self.report_debug("Initializing controller")
         if self._send_command("UNI"):
-            unit_code = int(self._read_reply())
-            if 0 <= unit_code <= 5:
+            unit_code = self._parse_unit_code(self._read_reply())
+            if unit_code is not None:
                 self.pressure_units = self.UNIT_CODES[unit_code]
         if self._send_command("AYT"):
             dev_info = self._read_reply()
-            dev_items = dev_info.split(",")
+            dev_items = dev_info.split(",") if dev_info is not None else []
             if len(dev_items) == 5:
                 self.type = dev_items[0]
                 self.model = dev_items[1]
-                self.serial_number = int(dev_items[2])
                 self.firmware_version = dev_items[3]
                 self.hardware_version = dev_items[4]
                 try:
+                    self.serial_number = int(dev_items[2])
+                except ValueError:
+                    self.report_error(f"Invalid serial number: {dev_items[2]}")
+                    self.serial_number = None
+                try:
                     self.n_gauges = int(self.type[-1])
                     self.initialized = True
-                except ValueError:
+                except (ValueError, IndexError):
                     self.report_error(f"Invalid gauge type, unable to parse n_gauges: {self.type}")
                     self.n_gauges = 0
             else:
@@ -215,27 +219,47 @@ class InficonVGC502(HardwareSensorBase):
             self.report_error(f"Unit code not between 0 and 5 inclusive: {unit_code}")
         else:
             if self._send_command(f"UNI,{unit_code}"):
-                received = int(self._read_reply())
-                if received != unit_code:
-                    self.report_error(f"Requested pressure unit code not achieved: {received}")
-                else:
-                    retval = True
-                if 0 <= received <= 5:
+                received = self._parse_unit_code(self._read_reply())
+                if received is not None:
                     self.pressure_units = self.UNIT_CODES[received]
-                else:
-                    self.report_error(f"Invalid pressure unit received: {received}")
-            else:
-                retval = False
+                    if received != unit_code:
+                        self.report_error(
+                            f"Requested pressure unit code not achieved: {received}")
+                    else:
+                        retval = True
         return retval
 
-    def get_pressure_unit(self) -> int:
-        """ Get the pressure units"""
+    def get_pressure_unit(self) -> Optional[int]:
+        """ Get the pressure unit code.
+
+        :return: Unit code 0-5, or None if the device did not return a valid code.
+        """
         if self._send_command("UNI"):
-            received = int(self._read_reply())
-            self.pressure_units = self.UNIT_CODES[received]
+            received = self._parse_unit_code(self._read_reply())
+            if received is not None:
+                self.pressure_units = self.UNIT_CODES[received]
         else:
             received = None
         return received
+
+    def _parse_unit_code(self, reply: Optional[str]) -> Optional[int]:
+        """Parse a pressure unit code reply.
+
+        :param reply: Raw reply from _read_reply (may be None).
+        :return: Unit code 0-5, or None if the reply is missing or invalid.
+        """
+        if reply is None:
+            self.report_error("No reply received for pressure unit query")
+            return None
+        try:
+            code = int(reply)
+        except (TypeError, ValueError):
+            self.report_error(f"Invalid pressure unit reply: {reply!r}")
+            return None
+        if not 0 <= code < len(self.UNIT_CODES):
+            self.report_error(f"Invalid pressure unit received: {code}")
+            return None
+        return code
 
     def read_temperature(self) -> float:
         """ Read temperature from controller in degrees Celsius."""

@@ -12,7 +12,7 @@ It supports reading pressure values from one or more gauges.
 
 ## 🛠️ Requirements
 
-- Python 3.7+
+- Python 3.10+
 - Install base class from https://github.com/COO-Utilities/hardware_device_base
 
 ## Installation
