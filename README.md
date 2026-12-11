@@ -1,5 +1,7 @@
 # InficonVGC502 
 
+[![TeamCity](https://img.shields.io/github/checks-status/COO-Utilities/inficon/main?label=TeamCity)](http://plum.caltech.edu:8112/buildConfiguration/CooUtilities_inficon) [![version](https://img.shields.io/github/v/tag/COO-Utilities/inficon?sort=semver&label=version)](https://github.com/COO-Utilities/inficon/tags) ![python](https://img.shields.io/badge/python-%E2%89%A53.10-blue) <!-- teamcity-status -->
+
 A Python 3 module to communicate with an INFICONVGC502 controller over TCP.
 It supports reading pressure values from one or more gauges.
 
